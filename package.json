@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@types/bun": "latest",
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.11"
   },
   "peerDependencies": {
     "typescript": "^5"
@@ -20,7 +20,7 @@
   "dependencies": {
     "@actions/core": "^3.0.1",
     "@actions/github": "^9.1.1",
-    "@octokit/graphql": "^9.0.5",
+    "@octokit/graphql": "^9.0.6",
     "@slack/web-api": "^8.5.0"
   }
 }
