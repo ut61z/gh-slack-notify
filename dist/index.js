@@ -18004,7 +18004,7 @@ var require_errors2 = __commonJS(function(exports) {
 var require_package = __commonJS(function(exports, module) {
   module.exports = {
     name: "@slack/web-api",
-    version: "8.5.0",
+    version: "8.6.0",
     description: "Official library for using the Slack Platform's Web API",
     author: "Slack Technologies, LLC",
     license: "MIT",
@@ -19215,6 +19215,7 @@ var require_file_upload = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.getFileUploadJob = getFileUploadJob;
   exports.getMultipleFileUploadJobs = getMultipleFileUploadJobs;
+  exports.handleUnreadFileStreamErrors = handleUnreadFileStreamErrors;
   exports.getFileData = getFileData;
   exports.getFileDataLength = getFileDataLength;
   exports.getFileDataAsStream = getFileDataAsStream;
@@ -19277,7 +19278,7 @@ var require_file_upload = __commonJS(function(exports) {
   }
   async function getMultipleFileUploadJobs(options, logger) {
     if ("file_uploads" in options) {
-      return Promise.all(options.file_uploads.map((upload) => {
+      return Promise.all(options.file_uploads.map(async (upload) => {
         const { blocks, channel_id, channels, initial_comment, thread_ts } = upload;
         if (blocks || channel_id || channels || initial_comment || thread_ts) {
           throw new errors_1.WebAPIFileUploadInvalidArgumentsError(buildInvalidFilesUploadParamError());
@@ -19312,6 +19313,18 @@ var require_file_upload = __commonJS(function(exports) {
     }
     throw new Error(buildFilesUploadMissingMessage());
   }
+  function handleUnreadFileStreamErrors(options) {
+    const uploads = [options];
+    if ("file_uploads" in options && Array.isArray(options.file_uploads)) {
+      uploads.push(...options.file_uploads);
+    }
+    for (const upload of uploads) {
+      if (typeof upload === "object" && upload !== null && "file" in upload && upload.file instanceof node_stream_1.Readable && !upload.file.listeners("error").includes(ignoreUnreadFileStreamError)) {
+        upload.file.once("error", ignoreUnreadFileStreamError);
+      }
+    }
+  }
+  function ignoreUnreadFileStreamError() {}
   async function getFileData(options) {
     errorIfInvalidOrMissingFileData(options);
     if ("file" in options) {
@@ -19357,6 +19370,11 @@ var require_file_upload = __commonJS(function(exports) {
         } else {
           reject(Error("No data in supplied file"));
         }
+      });
+      readable.on("error", (err) => {
+        reject(new errors_1.WebAPIFileUploadReadFileDataError(`Unable to read file data from the supplied stream: ${err.message}`, {
+          cause: err
+        }));
       });
     });
   }
@@ -20355,6 +20373,8 @@ var require_methods = __commonJS(function(exports) {
       list: bindApiCallWithOptionalArgument(this, "emoji.list")
     };
     entity = {
+      acknowledgeCommentAction: bindApiCall(this, "entity.acknowledgeCommentAction"),
+      presentComments: bindApiCall(this, "entity.presentComments"),
       presentDetails: bindApiCall(this, "entity.presentDetails")
     };
     files = {
@@ -20389,7 +20409,10 @@ var require_methods = __commonJS(function(exports) {
       access: bindApiCall(this, "oauth.access"),
       v2: {
         access: bindApiCall(this, "oauth.v2.access"),
-        exchange: bindApiCall(this, "oauth.v2.exchange")
+        exchange: bindApiCall(this, "oauth.v2.exchange"),
+        user: {
+          access: bindApiCallWithOptionalArgument(this, "oauth.v2.user.access")
+        }
       }
     };
     openid = {
@@ -20425,6 +20448,21 @@ var require_methods = __commonJS(function(exports) {
       messages: bindApiCall(this, "search.messages")
     };
     slackbot = {
+      skillSets: {
+        create: bindApiCall(this, "slackbot.skillSets.create"),
+        delete: bindApiCall(this, "slackbot.skillSets.delete"),
+        info: bindApiCall(this, "slackbot.skillSets.info"),
+        items: {
+          add: bindApiCall(this, "slackbot.skillSets.items.add"),
+          remove: bindApiCall(this, "slackbot.skillSets.items.remove")
+        },
+        library: {
+          add: bindApiCall(this, "slackbot.skillSets.library.add"),
+          remove: bindApiCall(this, "slackbot.skillSets.library.remove")
+        },
+        list: bindApiCallWithOptionalArgument(this, "slackbot.skillSets.list"),
+        update: bindApiCall(this, "slackbot.skillSets.update")
+      },
       skills: {
         create: bindApiCall(this, "slackbot.skills.create"),
         delete: bindApiCall(this, "slackbot.skills.delete"),
@@ -20644,7 +20682,8 @@ var require_WebClient = __commonJS(function(exports) {
       }
       if (this.token && !headers.Authorization)
         headers.Authorization = `Bearer ${this.token}`;
-      this.fetchFn = fetch ?? globalThis.fetch;
+      const resolvedFetch = fetch ?? globalThis.fetch;
+      this.fetchFn = (input, init) => resolvedFetch(input, init);
       this.timeout = timeout;
       this.defaultHeaders = { "User-Agent": (0, instrument_1.getUserAgent)(), Accept: "application/json", ...headers };
       this.logger.debug("initialized");
@@ -20799,14 +20838,15 @@ var require_WebClient = __commonJS(function(exports) {
       }));
     }
     async getAllFileUploads(options) {
-      let fileUploads = [];
+      (0, file_upload_1.handleUnreadFileStreamErrors)(options);
+      const fileUploads = [];
       if ("file" in options || "content" in options) {
-        fileUploads.push(await (0, file_upload_1.getFileUploadJob)(options, this.logger));
+        fileUploads.push((0, file_upload_1.getFileUploadJob)(options, this.logger));
       }
       if ("file_uploads" in options) {
-        fileUploads = fileUploads.concat(await (0, file_upload_1.getMultipleFileUploadJobs)(options, this.logger));
+        fileUploads.push((0, file_upload_1.getMultipleFileUploadJobs)(options, this.logger));
       }
-      return fileUploads;
+      return (await Promise.all(fileUploads)).flat();
     }
     async makeRequest(url, body, headers, parseResponse) {
       const task = () => this.requestQueue.add(async () => {
@@ -20824,7 +20864,7 @@ var require_WebClient = __commonJS(function(exports) {
             method: "POST",
             headers: allHeaders,
             body: serializedBody,
-            redirect: "error",
+            redirect: "manual",
             signal
           });
           this.logger.debug("http response received");
