@@ -18004,7 +18004,7 @@ var require_errors2 = __commonJS(function(exports) {
 var require_package = __commonJS(function(exports, module) {
   module.exports = {
     name: "@slack/web-api",
-    version: "8.6.0",
+    version: "8.8.0",
     description: "Official library for using the Slack Platform's Web API",
     author: "Slack Technologies, LLC",
     license: "MIT",
@@ -18044,8 +18044,8 @@ var require_package = __commonJS(function(exports, module) {
       "build:clean": "shx rm -rf ./dist",
       docs: "npx typedoc --plugin typedoc-plugin-markdown",
       prepack: "npm run build",
-      test: "npm run build && bash -c 'node --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts'",
-      "test:coverage": "npm run build && node --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts",
+      test: "npm run build && npm run test:types && bash -c 'node --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts'",
+      "test:coverage": "npm run build && npm run test:types && node --experimental-test-coverage --experimental-test-isolation=none --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info --test-reporter=junit --test-reporter-destination=test-results.xml --import tsx --test src/*.test.ts",
       "test:integration": "npm run build && node test/integration/commonjs-project/index.js && node test/integration/esm-project/index.mjs && npm run test:integration:ts",
       "test:integration:ts": "cd test/integration/ts-4.7-project && npm i && npm run build",
       "test:types": "tsd",
@@ -18053,7 +18053,7 @@ var require_package = __commonJS(function(exports, module) {
     },
     dependencies: {
       "@slack/logger": "^5.0.0",
-      "@slack/types": "^3.3.1",
+      "@slack/types": "^3.4.0",
       "@types/node": ">=20",
       "@types/retry": "0.12.5",
       eventemitter3: "^5.0.1",
@@ -18300,6 +18300,7 @@ var require_chat_stream = __commonJS(function(exports) {
       };
       this.state = "starting";
       this.streamArgs = args;
+      this.token = args.token;
     }
     get ts() {
       return this.streamTs;
@@ -20080,6 +20081,7 @@ var require_methods = __commonJS(function(exports) {
         convertToPrivate: bindApiCall(this, "admin.conversations.convertToPrivate"),
         convertToPublic: bindApiCall(this, "admin.conversations.convertToPublic"),
         create: bindApiCall(this, "admin.conversations.create"),
+        createForObjects: bindApiCall(this, "admin.conversations.createForObjects"),
         delete: bindApiCall(this, "admin.conversations.delete"),
         disconnectShared: bindApiCall(this, "admin.conversations.disconnectShared"),
         ekm: {
@@ -20089,6 +20091,7 @@ var require_methods = __commonJS(function(exports) {
         getCustomRetention: bindApiCall(this, "admin.conversations.getCustomRetention"),
         getTeams: bindApiCall(this, "admin.conversations.getTeams"),
         invite: bindApiCall(this, "admin.conversations.invite"),
+        linkObjects: bindApiCall(this, "admin.conversations.linkObjects"),
         lookup: bindApiCall(this, "admin.conversations.lookup"),
         removeCustomRetention: bindApiCall(this, "admin.conversations.removeCustomRetention"),
         rename: bindApiCall(this, "admin.conversations.rename"),
@@ -20101,7 +20104,8 @@ var require_methods = __commonJS(function(exports) {
         setConversationPrefs: bindApiCall(this, "admin.conversations.setConversationPrefs"),
         setCustomRetention: bindApiCall(this, "admin.conversations.setCustomRetention"),
         setTeams: bindApiCall(this, "admin.conversations.setTeams"),
-        unarchive: bindApiCall(this, "admin.conversations.unarchive")
+        unarchive: bindApiCall(this, "admin.conversations.unarchive"),
+        unlinkObjects: bindApiCall(this, "admin.conversations.unlinkObjects")
       },
       emoji: {
         add: bindApiCall(this, "admin.emoji.add"),
@@ -20232,6 +20236,12 @@ var require_methods = __commonJS(function(exports) {
       }
     };
     apps = {
+      auth: {
+        external: {
+          delete: bindApiCallWithOptionalArgument(this, "apps.auth.external.delete"),
+          get: bindApiCall(this, "apps.auth.external.get")
+        }
+      },
       connections: {
         open: bindApiCallWithOptionalArgument(this, "apps.connections.open")
       },
@@ -20409,6 +20419,8 @@ var require_methods = __commonJS(function(exports) {
       access: bindApiCall(this, "oauth.access"),
       v2: {
         access: bindApiCall(this, "oauth.v2.access"),
+        beginShortTokenRotation: bindApiCall(this, "oauth.v2.beginShortTokenRotation"),
+        completeShortTokenRotation: bindApiCall(this, "oauth.v2.completeShortTokenRotation"),
         exchange: bindApiCall(this, "oauth.v2.exchange"),
         user: {
           access: bindApiCallWithOptionalArgument(this, "oauth.v2.user.access")
@@ -20448,6 +20460,9 @@ var require_methods = __commonJS(function(exports) {
       messages: bindApiCall(this, "search.messages")
     };
     slackbot = {
+      feedback: {
+        list: bindApiCall(this, "slackbot.feedback.list")
+      },
       skillSets: {
         create: bindApiCall(this, "slackbot.skillSets.create"),
         delete: bindApiCall(this, "slackbot.skillSets.delete"),
@@ -20473,6 +20488,9 @@ var require_methods = __commonJS(function(exports) {
         },
         list: bindApiCallWithOptionalArgument(this, "slackbot.skills.list"),
         update: bindApiCall(this, "slackbot.skills.update")
+      },
+      traces: {
+        list: bindApiCall(this, "slackbot.traces.list")
       }
     };
     slackLists = {
@@ -20513,6 +20531,11 @@ var require_methods = __commonJS(function(exports) {
       profile: {
         get: bindApiCallWithOptionalArgument(this, "team.profile.get")
       }
+    };
+    todos = {
+      create: bindApiCall(this, "todos.create"),
+      list: bindApiCallWithOptionalArgument(this, "todos.list"),
+      update: bindApiCall(this, "todos.update")
     };
     tooling = {
       tokens: {
@@ -20626,6 +20649,7 @@ var require_WebClient = __commonJS(function(exports) {
   exports.buildThreadTsWarningMessage = buildThreadTsWarningMessage;
   var node_path_1 = __require("node:path");
   var node_querystring_1 = __require("node:querystring");
+  var node_stream_1 = __require("node:stream");
   var node_zlib_1 = __importDefault(__require("node:zlib"));
   var p_queue_1 = __importDefault(require_dist2());
   var p_retry_1 = __importStar(require_p_retry());
@@ -20849,6 +20873,12 @@ var require_WebClient = __commonJS(function(exports) {
       return (await Promise.all(fileUploads)).flat();
     }
     async makeRequest(url, body, headers, parseResponse) {
+      for (const [key, value] of Object.entries(body)) {
+        if (value instanceof node_stream_1.Readable) {
+          const { name, path } = value;
+          body[key] = Object.assign(await (0, file_upload_1.getFileDataAsStream)(value), { name, path });
+        }
+      }
       const task = () => this.requestQueue.add(async () => {
         if (url.endsWith("/apps.event.authorizations.list")) {
           body.token = undefined;
