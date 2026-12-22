@@ -18004,7 +18004,7 @@ var require_errors2 = __commonJS(function(exports) {
 var require_package = __commonJS(function(exports, module) {
   module.exports = {
     name: "@slack/web-api",
-    version: "8.8.0",
+    version: "8.10.0",
     description: "Official library for using the Slack Platform's Web API",
     author: "Slack Technologies, LLC",
     license: "MIT",
@@ -18053,7 +18053,7 @@ var require_package = __commonJS(function(exports, module) {
     },
     dependencies: {
       "@slack/logger": "^5.0.0",
-      "@slack/types": "^3.4.0",
+      "@slack/types": "^3.6.0",
       "@types/node": ">=20",
       "@types/retry": "0.12.5",
       eventemitter3: "^5.0.1",
@@ -18246,7 +18246,7 @@ var require_logger = __commonJS(function(exports) {
 // node_modules/@slack/web-api/dist/retry-policies.js
 var require_retry_policies = __commonJS(function(exports) {
   Object.defineProperty(exports, "__esModule", { value: true });
-  exports.rapidRetryPolicy = exports.fiveRetriesInFiveMinutes = exports.tenRetriesInAboutThirtyMinutes = undefined;
+  exports.retryPolicies = exports.rapidRetryPolicy = exports.fiveRetriesInFiveMinutes = exports.tenRetriesInAboutThirtyMinutes = undefined;
   exports.tenRetriesInAboutThirtyMinutes = {
     retries: 10,
     factor: 1.96821,
@@ -18260,12 +18260,12 @@ var require_retry_policies = __commonJS(function(exports) {
     minTimeout: 0,
     maxTimeout: 1
   };
-  var policies = {
+  exports.retryPolicies = {
     tenRetriesInAboutThirtyMinutes: exports.tenRetriesInAboutThirtyMinutes,
     fiveRetriesInFiveMinutes: exports.fiveRetriesInFiveMinutes,
     rapidRetryPolicy: exports.rapidRetryPolicy
   };
-  exports.default = policies;
+  exports.default = exports.retryPolicies;
 });
 
 // node_modules/@slack/web-api/dist/types/request/index.js
@@ -19251,9 +19251,12 @@ var require_file_upload = __commonJS(function(exports) {
       channel_id: options.channels ?? options.channel_id,
       filename: options.filename ?? fileName,
       highlight_type: options.highlight_type,
+      icon_emoji: options.icon_emoji,
+      icon_url: options.icon_url,
       initial_comment: options.initial_comment,
       snippet_type: options.snippet_type,
       title: options.title ?? options.filename ?? fileName,
+      username: options.username,
       data: fileData,
       length: fileDataBytesLength
     };
@@ -19280,8 +19283,8 @@ var require_file_upload = __commonJS(function(exports) {
   async function getMultipleFileUploadJobs(options, logger) {
     if ("file_uploads" in options) {
       return Promise.all(options.file_uploads.map(async (upload) => {
-        const { blocks, channel_id, channels, initial_comment, thread_ts } = upload;
-        if (blocks || channel_id || channels || initial_comment || thread_ts) {
+        const { blocks, channel_id, channels, icon_emoji, icon_url, initial_comment, thread_ts, username } = upload;
+        if (blocks || channel_id || channels || icon_emoji || icon_url || initial_comment || thread_ts || username) {
           throw new errors_1.WebAPIFileUploadInvalidArgumentsError(buildInvalidFilesUploadParamError());
         }
         const uploadJobArgs = {
@@ -19289,7 +19292,10 @@ var require_file_upload = __commonJS(function(exports) {
           blocks: options.blocks,
           channels: options.channels,
           channel_id: options.channel_id,
-          initial_comment: options.initial_comment
+          icon_emoji: options.icon_emoji,
+          icon_url: options.icon_url,
+          initial_comment: options.initial_comment,
+          username: options.username
         };
         if ("thread_ts" in options) {
           uploadJobArgs.thread_ts = options.thread_ts;
@@ -19382,7 +19388,7 @@ var require_file_upload = __commonJS(function(exports) {
   function getAllFileUploadsToComplete(fileUploads) {
     const toComplete = {};
     for (const upload of fileUploads) {
-      const { blocks, channel_id, thread_ts, highlight_type, initial_comment, file_id, title } = upload;
+      const { blocks, channel_id, thread_ts, highlight_type, icon_emoji, icon_url, initial_comment, file_id, title, username } = upload;
       if (file_id) {
         const compareString = `:::${channel_id}:::${thread_ts}:::${initial_comment}:::${JSON.stringify(blocks)}`;
         if (!Object.prototype.hasOwnProperty.call(toComplete, compareString)) {
@@ -19401,6 +19407,15 @@ var require_file_upload = __commonJS(function(exports) {
               ...toComplete[compareString],
               ...fileThreadDestinationArgument
             };
+          }
+          if (icon_emoji) {
+            toComplete[compareString].icon_emoji = icon_emoji;
+          }
+          if (icon_url) {
+            toComplete[compareString].icon_url = icon_url;
+          }
+          if (username) {
+            toComplete[compareString].username = username;
           }
           if ("token" in upload) {
             toComplete[compareString].token = upload.token;
@@ -19489,7 +19504,7 @@ Please remove this field. To indicate file type, please do so via the required f
     return "Sharing files with multiple channels is no longer supported in v2. Share files in each channel separately instead.";
   }
   function buildInvalidFilesUploadParamError() {
-    return "You may supply file_uploads only for a single channel, message, or thread respectively. " + "Therefore, please supply any channel_id, initial_comment or blocks, or thread_ts in the top-layer.";
+    return "You may supply file_uploads only for a single channel, message, or thread respectively. " + "Therefore, please supply any channel_id, thread_ts, initial_comment or blocks, username, icon_emoji or icon_url at the top level.";
   }
 });
 
@@ -20026,7 +20041,23 @@ var require_methods = __commonJS(function(exports) {
     }
     admin = {
       analytics: {
-        getFile: bindApiCall(this, "admin.analytics.getFile")
+        channels: {
+          activity: bindApiCallWithOptionalArgument(this, "admin.analytics.channels.activity"),
+          metadata: bindApiCallWithOptionalArgument(this, "admin.analytics.channels.metadata")
+        },
+        getFile: bindApiCall(this, "admin.analytics.getFile"),
+        members: {
+          activity: bindApiCallWithOptionalArgument(this, "admin.analytics.members.activity"),
+          metadata: bindApiCallWithOptionalArgument(this, "admin.analytics.members.metadata")
+        },
+        messages: {
+          activity: bindApiCall(this, "admin.analytics.messages.activity"),
+          metadata: bindApiCall(this, "admin.analytics.messages.metadata")
+        },
+        slackbot: {
+          skills: bindApiCallWithOptionalArgument(this, "admin.analytics.slackbot.skills"),
+          tools: bindApiCallWithOptionalArgument(this, "admin.analytics.slackbot.tools")
+        }
       },
       apps: {
         activities: {
@@ -20050,6 +20081,12 @@ var require_methods = __commonJS(function(exports) {
             }
           }
         },
+        permissions: {
+          add: bindApiCall(this, "admin.apps.permissions.add"),
+          list: bindApiCall(this, "admin.apps.permissions.list"),
+          remove: bindApiCall(this, "admin.apps.permissions.remove"),
+          set: bindApiCall(this, "admin.apps.permissions.set")
+        },
         requests: {
           cancel: bindApiCall(this, "admin.apps.requests.cancel"),
           list: bindApiCall(this, "admin.apps.requests.list")
@@ -20059,6 +20096,14 @@ var require_methods = __commonJS(function(exports) {
           list: bindApiCall(this, "admin.apps.restricted.list")
         },
         uninstall: bindApiCall(this, "admin.apps.uninstall")
+      },
+      audit: {
+        anomaly: {
+          allow: {
+            getItem: bindApiCallWithOptionalArgument(this, "admin.audit.anomaly.allow.getItem"),
+            updateItem: bindApiCallWithOptionalArgument(this, "admin.audit.anomaly.allow.updateItem")
+          }
+        }
       },
       auth: {
         policy: {
@@ -20078,6 +20123,8 @@ var require_methods = __commonJS(function(exports) {
         bulkArchive: bindApiCall(this, "admin.conversations.bulkArchive"),
         bulkDelete: bindApiCall(this, "admin.conversations.bulkDelete"),
         bulkMove: bindApiCall(this, "admin.conversations.bulkMove"),
+        bulkSetExcludeFromSlackAi: bindApiCall(this, "admin.conversations.bulkSetExcludeFromSlackAi"),
+        bulkSetProperties: bindApiCall(this, "admin.conversations.bulkSetProperties"),
         convertToPrivate: bindApiCall(this, "admin.conversations.convertToPrivate"),
         convertToPublic: bindApiCall(this, "admin.conversations.convertToPublic"),
         create: bindApiCall(this, "admin.conversations.create"),
@@ -20091,6 +20138,7 @@ var require_methods = __commonJS(function(exports) {
         getCustomRetention: bindApiCall(this, "admin.conversations.getCustomRetention"),
         getTeams: bindApiCall(this, "admin.conversations.getTeams"),
         invite: bindApiCall(this, "admin.conversations.invite"),
+        kick: bindApiCall(this, "admin.conversations.kick"),
         linkObjects: bindApiCall(this, "admin.conversations.linkObjects"),
         lookup: bindApiCall(this, "admin.conversations.lookup"),
         removeCustomRetention: bindApiCall(this, "admin.conversations.removeCustomRetention"),
@@ -20166,11 +20214,23 @@ var require_methods = __commonJS(function(exports) {
       usergroups: {
         addChannels: bindApiCall(this, "admin.usergroups.addChannels"),
         addTeams: bindApiCall(this, "admin.usergroups.addTeams"),
+        addUsers: bindApiCall(this, "admin.usergroups.addUsers"),
+        create: bindApiCall(this, "admin.usergroups.create"),
+        fetch: bindApiCall(this, "admin.usergroups.fetch"),
         listChannels: bindApiCall(this, "admin.usergroups.listChannels"),
-        removeChannels: bindApiCall(this, "admin.usergroups.removeChannels")
+        removeChannels: bindApiCall(this, "admin.usergroups.removeChannels"),
+        removeTeams: bindApiCall(this, "admin.usergroups.removeTeams"),
+        removeUsers: bindApiCall(this, "admin.usergroups.removeUsers"),
+        update: bindApiCall(this, "admin.usergroups.update"),
+        uploadUsers: bindApiCall(this, "admin.usergroups.uploadUsers")
       },
       users: {
+        access: {
+          pause: bindApiCall(this, "admin.users.access.pause"),
+          resume: bindApiCall(this, "admin.users.access.resume")
+        },
         assign: bindApiCall(this, "admin.users.assign"),
+        deactivate: bindApiCall(this, "admin.users.deactivate"),
         getExpiration: bindApiCall(this, "admin.users.getExpiration"),
         invite: bindApiCall(this, "admin.users.invite"),
         list: bindApiCallWithOptionalArgument(this, "admin.users.list"),
@@ -20242,9 +20302,16 @@ var require_methods = __commonJS(function(exports) {
           get: bindApiCall(this, "apps.auth.external.get")
         }
       },
+      collaborators: {
+        add: bindApiCall(this, "apps.collaborators.add"),
+        list: bindApiCall(this, "apps.collaborators.list"),
+        remove: bindApiCall(this, "apps.collaborators.remove")
+      },
+      connectManager: bindApiCall(this, "apps.connectManager"),
       connections: {
         open: bindApiCallWithOptionalArgument(this, "apps.connections.open")
       },
+      disconnectManager: bindApiCall(this, "apps.disconnectManager"),
       event: {
         authorizations: {
           list: bindApiCall(this, "apps.event.authorizations.list")
@@ -20256,8 +20323,12 @@ var require_methods = __commonJS(function(exports) {
       managed: {
         permissions: {
           set: bindApiCall(this, "apps.managed.permissions.set")
+        },
+        teamAccess: {
+          revoke: bindApiCall(this, "apps.managed.teamAccess.revoke")
         }
       },
+      managedInstall: bindApiCall(this, "apps.managedInstall"),
       manifest: {
         create: bindApiCall(this, "apps.manifest.create"),
         delete: bindApiCall(this, "apps.manifest.delete"),
@@ -20410,7 +20481,23 @@ var require_methods = __commonJS(function(exports) {
     };
     functions = {
       completeError: bindApiCall(this, "functions.completeError"),
-      completeSuccess: bindApiCall(this, "functions.completeSuccess")
+      completeSuccess: bindApiCall(this, "functions.completeSuccess"),
+      distributions: {
+        permissions: {
+          add: bindApiCall(this, "functions.distributions.permissions.add"),
+          list: bindApiCall(this, "functions.distributions.permissions.list"),
+          remove: bindApiCall(this, "functions.distributions.permissions.remove"),
+          set: bindApiCall(this, "functions.distributions.permissions.set")
+        }
+      },
+      workflows: {
+        steps: {
+          list: bindApiCall(this, "functions.workflows.steps.list"),
+          responses: {
+            export: bindApiCall(this, "functions.workflows.steps.responses.export")
+          }
+        }
+      }
     };
     migration = {
       exchange: bindApiCall(this, "migration.exchange")
@@ -20588,6 +20675,14 @@ var require_methods = __commonJS(function(exports) {
         list: bindApiCall(this, "workflows.featured.list"),
         remove: bindApiCall(this, "workflows.featured.remove"),
         set: bindApiCall(this, "workflows.featured.set")
+      },
+      triggers: {
+        permissions: {
+          add: bindApiCall(this, "workflows.triggers.permissions.add"),
+          list: bindApiCall(this, "workflows.triggers.permissions.list"),
+          remove: bindApiCall(this, "workflows.triggers.permissions.remove"),
+          set: bindApiCall(this, "workflows.triggers.permissions.set")
+        }
       }
     };
   }
@@ -20713,7 +20808,7 @@ var require_WebClient = __commonJS(function(exports) {
       this.logger.debug("initialized");
     }
     async apiCall(method, options = {}) {
-      this.logger.debug(`apiCall('${method}') start`);
+      this.logger.debug(`apiCall('${redactUrl(method)}') start`);
       warnDeprecations(method, this.logger);
       warnIfFallbackIsMissing(method, this.logger, options);
       warnIfThreadTsIsNotString(method, this.logger, options);
@@ -20757,7 +20852,7 @@ var require_WebClient = __commonJS(function(exports) {
       if ("ok" in result && result.ok === false) {
         throw new errors_1.WebAPIPlatformError(result);
       }
-      this.logger.debug(`apiCall('${method}') end`);
+      this.logger.debug(`apiCall('${redactUrl(method)}') end`);
       return result;
     }
     paginate(method, options, shouldStop, reduce) {
@@ -20883,7 +20978,7 @@ var require_WebClient = __commonJS(function(exports) {
         if (url.endsWith("/apps.event.authorizations.list")) {
           body.token = undefined;
         }
-        this.logger.debug(`http request url: ${url}`);
+        this.logger.debug(`http request url: ${redactUrl(url)}`);
         this.logger.debug(`http request body: ${JSON.stringify(redact(body))}`);
         const { serializedBody, contentHeaders } = this.serializeBody(body);
         const allHeaders = { ...this.defaultHeaders, ...contentHeaders, ...headers };
@@ -20909,9 +21004,9 @@ var require_WebClient = __commonJS(function(exports) {
               this.requestQueue.pause();
               await (0, helpers_1.default)(retrySec * 1000);
               this.requestQueue.start();
-              throw new Error(`A rate limit was exceeded (url: ${url}, retry-after: ${retrySec})`);
+              throw new Error(`A rate limit was exceeded (url: ${redactUrl(url)}, retry-after: ${retrySec})`);
             }
-            throw new p_retry_1.AbortError(new Error(`Retry header did not contain a valid timeout (url: ${url}, retry-after header: ${response.headers.get("retry-after")})`));
+            throw new p_retry_1.AbortError(new Error(`Retry header did not contain a valid timeout (url: ${redactUrl(url)}, retry-after header: ${response.headers.get("retry-after")})`));
           }
           if (response.status !== 200) {
             const responseBody = await response.text();
@@ -21100,13 +21195,19 @@ var require_WebClient = __commonJS(function(exports) {
   function buildThreadTsWarningMessage(method) {
     return `The given thread_ts value in the request payload for a ${method} call is a float value. We highly recommend using a string value instead.`;
   }
+  function isSecretUrl(value) {
+    return typeof value === "string" && ["https://hooks.slack.com/", "https://hooks.slack-gov.com/", "wss://"].some((prefix) => value.startsWith(prefix));
+  }
   function redact(body) {
     const flattened = Object.entries(body).map(([key, value]) => {
       if (value === undefined || value === null) {
         return [];
       }
       let serializedValue = value;
-      if (key.match(/.*token.*/) !== null || key.match(/[Aa]uthorization/)) {
+      if (key.match(/.*token.*/) !== null || key.match(/[Aa]uthorization/) || key === "client_secret" || key === "assertion" || key === "code_verifier" || key === "code" && typeof value === "string" || key === "signing_secret") {
+        serializedValue = "[[REDACTED]]";
+      }
+      if (isSecretUrl(value)) {
         serializedValue = "[[REDACTED]]";
       }
       if (Buffer.isBuffer(value)) {
@@ -21123,6 +21224,9 @@ var require_WebClient = __commonJS(function(exports) {
       }
       return accumulator;
     }, initialValue);
+  }
+  function redactUrl(url) {
+    return isSecretUrl(url) ? "[[REDACTED]]" : url;
   }
 });
 
@@ -21147,9 +21251,6 @@ var require_dist4 = __commonJS(function(exports) {
     for (var p in m)
       if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p))
         __createBinding(exports2, m, p);
-  };
-  var __importDefault = exports && exports.__importDefault || function(mod) {
-    return mod && mod.__esModule ? mod : { default: mod };
   };
   Object.defineProperty(exports, "__esModule", { value: true });
   exports.WebClientEvent = exports.WebClient = exports.ChatStreamer = exports.retryPolicies = exports.LogLevel = exports.addAppMetadata = exports.WebAPIRequestError = exports.WebAPIRateLimitedError = exports.WebAPIPlatformError = exports.WebAPIHTTPError = exports.WebAPIFileUploadReadFileDataError = exports.WebAPIFileUploadInvalidArgumentsError = exports.SlackError = exports.ErrorCode = undefined;
@@ -21188,7 +21289,7 @@ var require_dist4 = __commonJS(function(exports) {
   } });
   var retry_policies_1 = require_retry_policies();
   Object.defineProperty(exports, "retryPolicies", { enumerable: true, get: function() {
-    return __importDefault(retry_policies_1).default;
+    return retry_policies_1.retryPolicies;
   } });
   __exportStar(require_request3(), exports);
   __exportStar(require_response2(), exports);
